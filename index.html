@@ -1,0 +1,204 @@
+
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; }
+#wrap { padding: 12px 0 24px; font-family: var(--font-sans, sans-serif); position: relative; }
+#controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 16px 16px; }
+.filter-btn {
+  font-size: 12px; padding: 4px 12px; border-radius: 99px;
+  border: 0.5px solid var(--color-border-secondary); background: transparent;
+  color: var(--color-text-secondary); cursor: pointer; transition: all .15s;
+}
+.filter-btn.active { color: var(--val-text); background: var(--val-bg); border-color: var(--val-border); }
+#timeline-scroll { overflow-x: auto; padding-bottom: 8px; }
+#tl { display: block; }
+.evt { cursor: pointer; }
+.evt rect { transition: opacity .15s; }
+.evt:hover rect { opacity: .85; }
+.evt.dim rect, .evt.dim text { opacity: .18; }
+.evt.dim line { opacity: .12; }
+#detail {
+  margin: 16px 16px 0;
+  background: var(--color-background-secondary);
+  border: 0.5px solid var(--color-border-tertiary);
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-height: 64px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+#detail strong { color: var(--color-text-primary); font-weight: 500; font-size: 14px; }
+#detail .tag {
+  display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px;
+  margin-right: 6px; margin-bottom: 4px;
+}
+#legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 0 16px 12px; }
+.leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+</style>
+
+<div id="wrap">
+<h2 class="sr-only">Timeline of visual programming languages from 1963 to present</h2>
+
+<div id="controls">
+  <button class="filter-btn active" data-cat="all" style="--val-text:var(--color-text-primary);--val-bg:var(--color-background-secondary);--val-border:var(--color-border-primary)">All</button>
+  <button class="filter-btn" data-cat="pioneer" style="--val-text:#3C3489;--val-bg:#EEEDFE;--val-border:#AFA9EC">Pioneers</button>
+  <button class="filter-btn" data-cat="edu" style="--val-text:#085041;--val-bg:#E1F5EE;--val-border:#5DCAA5">Education</button>
+  <button class="filter-btn" data-cat="dataflow" style="--val-text:#185FA5;--val-bg:#E6F1FB;--val-border:#85B7EB">Dataflow / creative</button>
+  <button class="filter-btn" data-cat="game" style="--val-text:#854F0B;--val-bg:#FAEEDA;--val-border:#EF9F27">Games & engines</button>
+  <button class="filter-btn" data-cat="pro" style="--val-text:#3B6D11;--val-bg:#EAF3DE;--val-border:#97C459">Pro tools / VFX</button>
+  <button class="filter-btn" data-cat="lowcode" style="--val-text:#712B13;--val-bg:#FAECE7;--val-border:#F0997B">Low-code / AI</button>
+</div>
+
+<div id="legend">
+  <div class="leg"><div class="leg-dot" style="background:#7F77DD"></div>Pioneers</div>
+  <div class="leg"><div class="leg-dot" style="background:#1D9E75"></div>Education</div>
+  <div class="leg"><div class="leg-dot" style="background:#378ADD"></div>Dataflow / creative</div>
+  <div class="leg"><div class="leg-dot" style="background:#BA7517"></div>Games & engines</div>
+  <div class="leg"><div class="leg-dot" style="background:#639922"></div>Pro tools / VFX</div>
+  <div class="leg"><div class="leg-dot" style="background:#D85A30"></div>Low-code / AI</div>
+</div>
+
+<div id="timeline-scroll"><svg id="tl"></svg></div>
+<div id="detail">Click any item to learn more.</div>
+</div>
+
+<script>
+const EVENTS = [
+  { year:1963, label:"Sketchpad",         cat:"pioneer",  lane:0 , desc:"Ivan Sutherland's MIT PhD thesis. First graphical computer interaction — light pen drawing on a CRT with constrained objects and instances. Planted every seed that followed." },
+  { year:1967, label:"Logo",              cat:"edu",      lane:1 , desc:"Seymour Papert & Wally Feurzeig at BBN/MIT. Not visual itself, but turtle graphics made programming spatial and tangible. The intellectual DNA of Scratch, Etoys, and all constructionist tools." },
+  { year:1968, label:"GRAIL",             cat:"pioneer",  lane:0 , desc:"GRAphical Input Language, RAND Corporation. Users drew flowcharts by hand on a tablet; the system recognised gestures and executed the program. Often cited as the first true visual programming system." },
+  { year:1975, label:"Pygmalion",         cat:"pioneer",  lane:2 , desc:"David Canfield Smith's Stanford PhD (supervised by Alan Kay). Programming by example — manipulate icons directly and the system infers the program. Directly inspired the desktop metaphor." },
+  { year:1982, label:"Rocky's Boots",     cat:"edu",      lane:1 , desc:"Warren Robinett. Landmark educational game where children wired together logic gates visually. A direct conceptual ancestor of Scratch's block model." },
+  { year:1985, label:"LabVIEW",           cat:"dataflow", lane:3 , desc:"National Instruments. First commercially successful visual programming language. Dataflow node-wiring for scientific instrument control. Still widely used in engineering today." },
+  { year:1987, label:"HyperCard",         cat:"pioneer",  lane:2 , desc:"Bill Atkinson at Apple. Card/stack authoring with HyperTalk scripts. Brought accessible visual-ish programming to millions of ordinary users; a gateway drug for a generation of developers." },
+  { year:1988, label:"Max",               cat:"dataflow", lane:4 , desc:"Miller Puckette at IRCAM, Paris. Dataflow patching for real-time music and multimedia. Commercialised as Max/MSP by David Zicarelli; cornerstone of electronic music and live performance." },
+  { year:1989, label:"Prograph",          cat:"pioneer",  lane:0 , desc:"A fully visual object-oriented dataflow language, commercially sold. Remarkably sophisticated for its era — supported inheritance, polymorphism, and debugging inside the visual graph." },
+  { year:1989, label:"StarLogo",          cat:"edu",      lane:1 , desc:"Mitchel Resnick at MIT Media Lab. Extension of Logo for parallel agent-based simulation. Direct predecessor to Scratch; established Resnick's constructionist research programme." },
+  { year:1991, label:"AgentSheets",       cat:"edu",      lane:5 , desc:"Alexander Repenning. Visual programming for agent-based simulations. Influential in CS education research and one of the first grid-based visual environments for children." },
+  { year:1993, label:"Pure Data",         cat:"dataflow", lane:4 , desc:"Miller Puckette. Open-source spiritual successor to Max. Dataflow patching for audio, video, and control. Became the backbone of experimental electronic music and interactive art." },
+  { year:1996, label:"Squeak/Etoys",      cat:"edu",      lane:1 , desc:"Alan Kay's group (Apple then Disney). Fully visual tile-based programming in Smalltalk. Deployed on OLPC laptops. Direct parent of Scratch — Resnick's team learned from it deeply." },
+  { year:1998, label:"LEGO Mindstorms",   cat:"edu",      lane:5 , desc:"LEGO RCX brick with visual programming environments co-developed with MIT Media Lab. Let children program physical robots visually. The MIT collaboration directly fed Scratch's design." },
+  { year:1999, label:"vvvv",              cat:"dataflow", lane:3 , desc:"Developed in Berlin. Node-based visual programming for real-time interactive graphics and media. Enormously influential in the European media-art and installation scene." },
+  { year:2002, label:"TouchDesigner",     cat:"dataflow", lane:4 , desc:"Derivative (Canada). Node-based environment for live visual performance, interactive installations, and generative art. Dominant tool in this space; huge professional user base." },
+  { year:2003, label:"Scratch",           cat:"edu",      lane:1 , desc:"Mitchel Resnick's group at MIT Media Lab. Synthesised Logo, Etoys, LEGO Mindstorms, and constructionist philosophy into block-based programming. Public release 2007. Used by hundreds of millions." },
+  { year:2005, label:"Houdini SOP/VOP",   cat:"pro",      lane:6 , desc:"SideFX's procedural node system matured into an industry standard in the mid-2000s. Used in virtually every major VFX film production." },
+  { year:2007, label:"Node-RED",          cat:"lowcode",  lane:7 , desc:"IBM. Flow-based visual programming for IoT and automation — wire together services, devices, and APIs. Open source; genuinely widely deployed in industry for integration pipelines." },
+  { year:2008, label:"Snap!",             cat:"edu",      lane:5 , desc:"UC Berkeley. Scratch but with first-class procedures, higher-order functions, and closures. Used in the Beauty and Joy of Computing curriculum." },
+  { year:2009, label:"App Inventor",      cat:"edu",      lane:2 , desc:"Created at Google by Hal Abelson and Mark Friedman, launched as a Google Labs project in 2009–2010. Scratch-style block programming for Android apps. Transferred to MIT in 2012." },
+  { year:2009, label:"Blockly",           cat:"edu",      lane:1 , desc:"Google. A library for embedding block-based programming into other tools. Became the backbone of dozens of educational products worldwide." },
+  { year:2010, label:"Nuke nodes",        cat:"pro",      lane:6 , desc:"Foundry's node-based compositor became the film VFX industry standard. Replaced layer-based workflows; used in essentially every major film and TV production." },
+  { year:2011, label:"Zapier",            cat:"lowcode",  lane:10, desc:"Visual workflow automation connecting web apps and SaaS services with trigger/action 'Zaps'. Pioneered the no-code integration space; one of the most commercially successful tools in this category with millions of business users." },
+  { year:2012, label:"Bubble",            cat:"lowcode",  lane:11, desc:"Visual web application builder allowing full-stack apps without code — database, logic, and UI all configured visually. Capable enough for surprisingly complex apps; a genuine alternative to hiring developers for many startups." },
+  { year:2012, label:"MakeCode",          cat:"edu",      lane:5 , desc:"Microsoft. Block-based programming targeting real hardware (micro:bit, Circuit Playground). Blocks compile to real TypeScript; bridges the gap to physical computing." },
+  { year:2013, label:"Webflow",           cat:"lowcode",  lane:10, desc:"Visual web design and CMS tool that generates clean HTML/CSS. Positioned between a page builder and a design tool; widely adopted by designers who want to build without handing off to developers." },
+  { year:2014, label:"UE Blueprints",     cat:"game",     lane:8 , desc:"Unreal Engine 4. Full event-driven, object-oriented visual scripting integrated with the engine. Used professionally in shipped AAA games, Fortnite, and virtual film production (The Mandalorian)." },
+  { year:2015, label:"Substance Designer",cat:"pro",      lane:9 , desc:"Allegorithmic (later Adobe). Node-based material and texture authoring. Industry standard in game development — used by virtually every major studio for PBR texture creation." },
+  { year:2015, label:"Thunkable",         cat:"lowcode",  lane:11, desc:"Founded by former MIT App Inventor team members. Drag-and-drop mobile app builder for iOS and Android, with a block-based logic system. Broader platform support and more polished UX than App Inventor; popular for education and rapid prototyping." },
+  { year:2016, label:"Cables.gl",         cat:"dataflow", lane:3 , desc:"Browser-based node patching for WebGL visuals and interactive web experiences. Brought the TouchDesigner/vvvv workflow to the web platform." },
+  { year:2017, label:"Notch",             cat:"pro",      lane:6 , desc:"Real-time node-based VFX tool optimised for live events, broadcast, and virtual production. Increasingly used alongside Unreal for real-time rendered live shows." },
+  { year:2019, label:"Unity Bolt",        cat:"game",     lane:8 , desc:"Ludiq's Bolt, acquired by Unity in 2020 and integrated as Unity Visual Scripting in 2021. Unity's answer to Blueprints, but arrived late and has never achieved the same professional traction." },
+  { year:2020, label:"FlutterFlow",       cat:"lowcode",  lane:10, desc:"Visual builder for Flutter apps, generating real Dart/Flutter code. Targets professional developers as much as no-coders — the output is real code you can export and extend. Rapidly adopted for mobile and web app prototyping." },
+  { year:2020, label:"Blender Geo Nodes", cat:"pro",      lane:9 , desc:"Blender's Geometry Nodes brought Houdini-style procedural modelling to an open-source tool. Professional adoption has been remarkable in speed and breadth." },
+  { year:2021, label:"ComfyUI",           cat:"lowcode",  lane:7 , desc:"Node-based interface for Stable Diffusion image generation pipelines. Became extraordinarily popular — the visual graph makes complex model composition genuinely more understandable than code." },
+  { year:2022, label:"Unreal Niagara",    cat:"pro",      lane:6 , desc:"Unreal Engine's node-based VFX and particle system. Used by professionals in games and virtual production to author real-time effects that would be impractical to code by hand." },
+  { year:2023, label:"AI/ML pipelines",   cat:"lowcode",  lane:7 , desc:"Azure ML Designer, Google Vertex AI, Kubeflow visual pipelines. Visual programming for orchestrating machine learning workflows — connecting data sources, models, and evaluation steps." },
+];
+
+const CAT_COLOR = {
+  pioneer:  { fill:"#EEEDFE", stroke:"#7F77DD", text:"#3C3489" },
+  edu:      { fill:"#E1F5EE", stroke:"#1D9E75", text:"#085041" },
+  dataflow: { fill:"#E6F1FB", stroke:"#378ADD", text:"#185FA5" },
+  game:     { fill:"#FAEEDA", stroke:"#BA7517", text:"#854F0B" },
+  pro:      { fill:"#EAF3DE", stroke:"#639922", text:"#3B6D11" },
+  lowcode:  { fill:"#FAECE7", stroke:"#D85A30", text:"#712B13" },
+};
+
+const MIN_YEAR = 1960, MAX_YEAR = 2026;
+const PX_PER_YEAR = 22;
+const MARGIN_L = 20, MARGIN_R = 40;
+const LANES = 12;
+const LANE_H = 48;
+const TOP_AXIS = 36;
+const SVG_H = TOP_AXIS + LANES * LANE_H + 20;
+const SVG_W = MARGIN_L + (MAX_YEAR - MIN_YEAR) * PX_PER_YEAR + MARGIN_R;
+
+function yearX(y) { return MARGIN_L + (y - MIN_YEAR) * PX_PER_YEAR; }
+function laneY(l) { return TOP_AXIS + l * LANE_H + LANE_H / 2; }
+
+const svg = document.getElementById('tl');
+svg.setAttribute('width', SVG_W);
+svg.setAttribute('height', SVG_H);
+svg.setAttribute('viewBox', `0 0 ${SVG_W} ${SVG_H}`);
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+const axisColor = isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)';
+const axisText  = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
+
+for (const d of [1960,1970,1980,1990,2000,2010,2020]) {
+  const x = yearX(d);
+  el('line', { x1:x, y1:TOP_AXIS, x2:x, y2:SVG_H-10, stroke:gridColor, 'stroke-width':'1' }, svg);
+  const t = el('text', { x, y:24, 'text-anchor':'middle', fill:axisText, 'font-size':'11', 'font-family':'var(--font-sans,sans-serif)' }, svg);
+  t.textContent = d;
+}
+el('line', { x1:MARGIN_L, y1:TOP_AXIS, x2:SVG_W-MARGIN_R, y2:TOP_AXIS, stroke:axisColor, 'stroke-width':'0.5' }, svg);
+
+const evtGroups = {};
+let selected = null;
+
+for (const evt of EVENTS) {
+  const cx = yearX(evt.year);
+  const cy = laneY(evt.lane);
+  const col = CAT_COLOR[evt.cat];
+  const LBL_W = Math.max(evt.label.length * 7.5 + 16, 80);
+  const LBL_H = 26;
+  const g = el('g', { class:'evt', 'data-cat':evt.cat }, svg);
+  evtGroups[evt.label] = g;
+  el('line', { x1:cx, y1:TOP_AXIS, x2:cx, y2:cy-LBL_H/2-2, stroke:col.stroke, 'stroke-width':'0.5', opacity:'0.5' }, g);
+  el('circle', { cx, cy:TOP_AXIS, r:3, fill:col.stroke }, g);
+  el('rect', { x:cx-LBL_W/2, y:cy-LBL_H/2, width:LBL_W, height:LBL_H, rx:6, fill:col.fill, stroke:col.stroke, 'stroke-width':'0.5' }, g);
+  const t = el('text', { x:cx, y:cy+1, 'text-anchor':'middle', 'dominant-baseline':'central',
+    fill:col.text, 'font-size':'11.5', 'font-weight':'500', 'font-family':'var(--font-sans,sans-serif)' }, g);
+  t.textContent = evt.label;
+  g.addEventListener('click', () => {
+    if (selected === evt.label) {
+      selected = null;
+      document.getElementById('detail').innerHTML = 'Click any item to learn more.';
+      Object.values(evtGroups).forEach(gg => gg.classList.remove('dim'));
+    } else {
+      selected = evt.label;
+      const c = CAT_COLOR[evt.cat];
+      const catLabel = {pioneer:'Pioneer',edu:'Education',dataflow:'Dataflow / creative',game:'Games & engines',pro:'Pro tools / VFX',lowcode:'Low-code / AI'}[evt.cat];
+      document.getElementById('detail').innerHTML =
+        `<strong>${evt.year} — ${evt.label}</strong><br>
+        <span class="tag" style="background:${c.fill};color:${c.text};border:0.5px solid ${c.stroke}">${catLabel}</span><br><br>${evt.desc}`;
+      Object.entries(evtGroups).forEach(([lbl,gg]) => gg.classList.toggle('dim', lbl !== evt.label));
+    }
+  });
+}
+
+let activeFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeFilter = btn.dataset.cat;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selected = null;
+    document.getElementById('detail').innerHTML = 'Click any item to learn more.';
+    Object.entries(evtGroups).forEach(([lbl,gg]) => {
+      const cat = EVENTS.find(e => e.label === lbl).cat;
+      gg.classList.toggle('dim', activeFilter !== 'all' && cat !== activeFilter);
+    });
+  });
+});
+</script>
